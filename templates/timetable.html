@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <h2 class="fw-bold m-0"><i class="fa-solid fa-calendar-check text-info me-2"></i>Timetable & Attendance</h2>
+        <p class="text-muted mb-0">{{ current_user.branch }} (Sem {{ current_user.semester }})</p>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        <div class="d-inline-flex bg-body-tertiary rounded-pill p-2 px-3 shadow-sm align-items-center">
+            <span class="text-muted small me-2">Overall Attendance:</span>
+            <span class="badge bg-{{ 'success' if overall >= 75 else 'danger' }} rounded-pill fs-6">{{ overall
+                }}%</span>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Timetable Grid -->
+    <div class="col-xl-8">
+        <div class="card card-glass border-0 h-100">
+            <div class="card-header bg-transparent border-0 pt-4 pb-3">
+                <ul class="nav nav-pills w-100 nav-fill" id="timeTab" role="tablist">
+                    {% for day in days %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {% if day == today %}active fw-bold shadow-sm{% endif %} rounded-pill"
+                            id="tab-{{ day }}" data-bs-toggle="tab" data-bs-target="#content-{{ day }}" type="button"
+                            role="tab" aria-selected="{% if day == today %}true{% else %}false{% endif %}">
+                            {{ day[:3] }}
+                        </button>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="card-body px-4 pb-4">
+                <div class="tab-content" id="timeTabContent">
+                    {% for day in days %}
+                    <div class="tab-pane fade {% if day == today %}show active{% endif %}" id="content-{{ day }}"
+                        role="tabpanel" tabindex="0">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h5 class="fw-bold m-0">{{ day }}'s Classes</h5>
+                            {% if day == today %}
+                            <span class="badge bg-primary rounded-pill">Today</span>
+                            {% endif %}
+                        </div>
+
+                        {% if timetable[day] %}
+                        <div class="timeline-container ps-3">
+                            {% for slot in timetable[day] %}
+                            <div class="card bg-body-tertiary border-0 mb-3 shadow-sm position-relative overflow-visible"
+                                style="margin-left: 20px;">
+                                <!-- Timeline Dot -->
+                                <div class="position-absolute top-50 start-0 translate-middle rounded-circle bg-info border border-3 border-body"
+                                    style="width: 16px; height: 16px; margin-left: -20px; z-index: 2;"></div>
+                                <!-- Timeline Line -->
+                                {% if not loop.last %}
+                                <div class="position-absolute start-0 top-50 bg-info opacity-25"
+                                    style="width: 2px; height: 100%; margin-left: -13px; z-index: 1;"></div>
+                                {% endif %}
+
+                                <div class="card-body p-3">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h6 class="fw-bold mb-1">{{ slot.subject }}</h6>
+                                            <span class="text-primary small fw-semibold"><i
+                                                    class="fa-regular fa-clock me-1"></i>{{ slot.time }}</span>
+                                        </div>
+                                        {% if day == today %}
+                                        <div class="dropdown">
+                                            <button
+                                                class="btn btn-sm btn-outline-secondary rounded-pill dropdown-toggle"
+                                                type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                                Mark
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                                                <li><button class="dropdown-item text-success fw-bold"
+                                                        onclick="markAttendance('{{ slot.subject }}', 'present', this)"><i
+                                                            class="fa-solid fa-check me-2"></i>Present</button></li>
+                                                <li><button class="dropdown-item text-danger fw-bold"
+                                                        onclick="markAttendance('{{ slot.subject }}', 'absent', this)"><i
+                                                            class="fa-solid fa-xmark me-2"></i>Absent</button></li>
+                                            </ul>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="text-center py-5">
+                            <div class="bg-body-secondary rounded-circle d-inline-block p-4 mb-3">
+                                <i class="fa-solid fa-mug-hot fs-2 text-muted"></i>
+                            </div>
+                            <h6>No classes scheduled!</h6>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Subject-wise Stats -->
+    <div class="col-xl-4">
+        <div class="card card-glass border-0 h-100">
+            <div class="card-header bg-transparent border-0 pt-4 pb-0">
+                <h5 class="fw-bold m-0"><i class="fa-solid fa-chart-pie text-secondary me-2"></i>Subject Stats</h5>
+            </div>
+            <div class="card-body">
+                {% if attendance %}
+                <ul class="list-group list-group-flush">
+                    {% for subject, stats in attendance.items() %}
+                    <li class="list-group-item bg-transparent px-0 border-{{ 'danger' if stats.alert else 'bottom' }}">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold text-truncate" style="max-width: 70%;" title="{{ subject }}">{{
+                                subject }}</span>
+                            <span class="badge bg-{{ 'danger' if stats.alert else 'success' }} rounded-pill">{{
+                                stats.percent }}%</span>
+                        </div>
+                        <!-- Progress Bar -->
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-{{ 'danger' if stats.alert else 'success' }}" role="progressbar"
+                                style="width: {{ stats.percent }}%" aria-valuenow="{{ stats.percent }}"
+                                aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                        <small class="text-muted d-block mt-1">Attended {{ stats.present }}/{{ stats.total }}
+                            classes</small>
+                        {% if stats.alert %}
+                        <small class="text-danger fw-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i> Action
+                            Required</small>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted text-center mt-5">No attendance data recorded yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function markAttendance(subject, status, btnElem) {
+        const parentContainer = btnElem.closest('.dropdown').parentNode;
+
+        fetch('/attendance/mark', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ subject: subject, status: status })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const badgeClass = status === 'present' ? 'bg-success' : 'bg-danger';
+                    const badgeIcon = status === 'present' ? 'fa-check' : 'fa-xmark';
+                    parentContainer.innerHTML = `<span class="badge ${badgeClass} rounded-pill px-3 py-2"><i class="fa-solid ${badgeIcon} me-1"></i> ${status.toUpperCase()}</span>`;
+
+                    // Note: Subject stats will update on next page reload
+                } else {
+                    alert(data.error || "Failed to mark attendance.");
+                }
+            });
+    }
+</script>
+{% endblock %}

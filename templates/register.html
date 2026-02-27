@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center min-vh-100" style="margin-top: -80px;">
+    <div class="col-md-7 col-lg-5">
+        <div class="text-center mb-4">
+            <h1 class="fw-bold text-gradient display-5"><i class="fa-solid fa-user-plus"></i> Join Copilot</h1>
+            <p class="text-muted">Create your intelligent campus account</p>
+        </div>
+
+        <div class="card card-glass border-0">
+            <div class="card-body p-4 p-md-5">
+                <form method="POST" action="{{ url_for('auth.register') }}">
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="name" class="form-label">Full Name</label>
+                            <input type="text" class="form-control" id="name" name="name" required
+                                placeholder="John Doe">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="role" class="form-label">Role</label>
+                            <select class="form-select" id="role" name="role" required onchange="toggleStudentFields()">
+                                <option value="student" selected>Student</option>
+                                <option value="admin">Administrator</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">College Email</label>
+                        <input type="email" class="form-control" id="email" name="email" required
+                            placeholder="student@college.edu">
+                        <div class="form-text">Must end with @college.edu</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" class="form-control" id="password" name="password" required minlength="8"
+                            placeholder="Minimum 8 characters">
+                    </div>
+
+                    <!-- Student Specific Fields -->
+                    <div id="studentFields" class="row g-3 mb-4">
+                        <div class="col-md-8">
+                            <label for="branch" class="form-label">Branch/Department</label>
+                            <select class="form-select" id="branch" name="branch">
+                                <option value="" disabled selected>Select Branch</option>
+                                <option value="Computer Science">Computer Science</option>
+                                <option value="Information Technology">Information Technology</option>
+                                <option value="Electronics">Electronics & Communication</option>
+                                <option value="Mechanical">Mechanical Engineering</option>
+                                <option value="Civil">Civil Engineering</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="semester" class="form-label">Semester</label>
+                            <select class="form-select" id="semester" name="semester">
+                                <option value="" disabled selected>Sem</option>
+                                {% for i in range(1, 9) %}
+                                <option value="{{ i }}">{{ i }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-bold text-white rounded-pill"
+                        id="registerBtn"
+                        onclick="setTimeout(() => showSpinner('registerBtn', 'Creating Account...'), 10)">
+                        Create Account <i class="fa-solid fa-check-circle ms-1"></i>
+                    </button>
+
+                    <div class="text-center mt-4">
+                        <span class="text-muted">Already have an account?</span>
+                        <a href="{{ url_for('auth.login') }}" class="text-decoration-none fw-semibold ms-1">Sign in
+                            instead</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleStudentFields() {
+        const role = document.getElementById('role').value;
+        const studentFields = document.getElementById('studentFields');
+        const branch = document.getElementById('branch');
+        const semester = document.getElementById('semester');
+
+        if (role === 'admin') {
+            studentFields.classList.add('d-none');
+            branch.required = false;
+            semester.required = false;
+        } else {
+            studentFields.classList.remove('d-none');
+            branch.required = true;
+            semester.required = true;
+        }
+    }
+
+    // Run on load to set correct initial state
+    document.addEventListener('DOMContentLoaded', toggleStudentFields);
+</script>
+{% endblock %}

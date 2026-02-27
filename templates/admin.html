@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold m-0"><i class="fa-solid fa-user-shield text-danger me-2"></i>Admin Control Panel</h2>
+        <p class="text-muted mb-0">Manage campus operations and system data.</p>
+    </div>
+</div>
+
+<div class="card card-glass border-0">
+    <div class="card-header bg-transparent border-0 pt-3 pb-0">
+        <ul class="nav nav-tabs border-bottom-0" id="adminTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-bold text-dark" id="ann-tab" data-bs-toggle="tab"
+                    data-bs-target="#ann-pane" type="button" role="tab">Announcements</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-bold text-dark" id="comp-tab" data-bs-toggle="tab"
+                    data-bs-target="#comp-pane" type="button" role="tab">Companies</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-bold text-dark" id="stu-tab" data-bs-toggle="tab" data-bs-target="#stu-pane"
+                    type="button" role="tab">Students</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-bold text-dark" id="pay-tab" data-bs-toggle="tab" data-bs-target="#pay-pane"
+                    type="button" role="tab">Payment Logs</button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="card-body p-4 bg-body rounded-bottom-4 shadow-sm border border-top-0 border-opacity-10">
+        <div class="tab-content" id="adminTabsContent">
+
+            <!-- Announcements Pane -->
+            <div class="tab-pane fade show active" id="ann-pane" role="tabpanel" tabindex="0">
+                <div class="row g-4">
+                    <div class="col-md-5">
+                        <div class="bg-body-tertiary p-4 rounded-4 border border-opacity-50">
+                            <h6 class="fw-bold mb-3"><i class="fa-solid fa-plus me-2 text-primary"></i>New Announcement
+                            </h6>
+                            <form action="{{ url_for('admin.add_announcement') }}" method="POST">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Title</label>
+                                    <input type="text" class="form-control" name="title" required
+                                        placeholder="e.g. End Semester Exams">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Target Audience</label>
+                                    <select class="form-select" name="branch" required>
+                                        <option value="All">All Students</option>
+                                        <option value="Computer Science">Computer Science</option>
+                                        <option value="Information Technology">Information Technology</option>
+                                        <option value="Electronics">Electronics & Communication</option>
+                                        <option value="Mechanical">Mechanical</option>
+                                    </select>
+                                </div>
+                                <div class="mb-4">
+                                    <label class="form-label small fw-bold">Message Content</label>
+                                    <textarea class="form-control" name="content" rows="4" required
+                                        placeholder="Detailed message..."></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary w-100 rounded-pill fw-bold">Post
+                                    Announcement</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="col-md-7">
+                        <h6 class="fw-bold mb-3">Live Announcements</h6>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light text-muted small">
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Title</th>
+                                        <th>Branch</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for a in announcements %}
+                                    <tr>
+                                        <td><small class="text-muted">{{ a.date.strftime('%Y-%m-%d') }}</small></td>
+                                        <td class="fw-semibold">{{ a.title }}</td>
+                                        <td><span class="badge bg-secondary rounded-pill">{{ a.branch }}</span></td>
+                                        <td>
+                                            <form action="{{ url_for('admin.delete_announcement', id=a.id) }}"
+                                                method="POST" class="d-inline"
+                                                onsubmit="return confirm('Delete this announcement?');">
+                                                <button type="submit"
+                                                    class="btn btn-sm btn-outline-danger rounded-circle"><i
+                                                        class="fa-solid fa-trash"></i></button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Companies Pane -->
+            <div class="tab-pane fade" id="comp-pane" role="tabpanel" tabindex="0">
+                <div class="row g-4">
+                    <div class="col-md-4">
+                        <div class="bg-body-tertiary p-4 rounded-4 border border-opacity-50">
+                            <h6 class="fw-bold mb-3"><i class="fa-solid fa-plus me-2 text-success"></i>Add Company</h6>
+                            <form action="{{ url_for('admin.add_company') }}" method="POST">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Company Name</label>
+                                    <input type="text" class="form-control" name="name" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Drive Date</label>
+                                    <input type="date" class="form-control" name="visit_date" required>
+                                </div>
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold">Min CGPA</label>
+                                        <input type="number" step="0.1" class="form-control" name="eligibility_cgpa"
+                                            placeholder="Optional">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold">CTC</label>
+                                        <input type="text" class="form-control" name="ctc" placeholder="e.g. 10 LPA">
+                                    </div>
+                                </div>
+                                <div class="mb-4">
+                                    <label class="form-label small fw-bold">Description / Roles</label>
+                                    <textarea class="form-control" name="description" rows="2"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-success w-100 rounded-pill fw-bold">Add to
+                                    Placements</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="col-md-8">
+                        <h6 class="fw-bold mb-3">Scheduled Drives</h6>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light text-muted small">
+                                    <tr>
+                                        <th>Company</th>
+                                        <th>Date</th>
+                                        <th>CGPA Req</th>
+                                        <th>Package</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for c in companies %}
+                                    <tr>
+                                        <td class="fw-bold text-success">{{ c.name }}</td>
+                                        <td>{{ c.visit_date.strftime('%Y-%m-%d') }}</td>
+                                        <td>{{ c.eligibility_cgpa or 'N/A' }}</td>
+                                        <td>{{ c.ctc or 'TBD' }}</td>
+                                        <td>
+                                            <form action="{{ url_for('admin.delete_company', id=c.id) }}" method="POST"
+                                                class="d-inline" onsubmit="return confirm('Delete this company?');">
+                                                <button type="submit"
+                                                    class="btn btn-sm btn-outline-danger rounded-circle"><i
+                                                        class="fa-solid fa-trash"></i></button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Students Directory -->
+            <div class="tab-pane fade" id="stu-pane" role="tabpanel" tabindex="0">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold m-0">Registered Students Directory</h6>
+                    <span class="badge bg-primary rounded-pill px-3">{{ students|length }} Total</span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light text-muted small">
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Branch</th>
+                                <th>Sem</th>
+                                <th>Wallet Bal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in students %}
+                            <tr>
+                                <td class="text-muted small">#{{ s.id }}</td>
+                                <td class="fw-semibold">
+                                    <img src="https://ui-avatars.com/api/?name={{ s.name }}&background=random"
+                                        class="rounded-circle me-2" width="28">
+                                    {{ s.name }}
+                                </td>
+                                <td>{{ s.email }}</td>
+                                <td><span class="badge bg-secondary rounded-pill">{{ s.branch or 'N/A' }}</span></td>
+                                <td>{{ s.semester or '-' }}</td>
+                                <td class="fw-bold font-monospace text-primary">₹{{ "%.2f"|format(s.wallet.balance) if
+                                    s.wallet else "0.00" }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center py-4">No students registered yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Global Payment Logs -->
+            <div class="tab-pane fade" id="pay-pane" role="tabpanel" tabindex="0">
+                <h6 class="fw-bold mb-3">Recent System Transactions</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle table-sm">
+                        <thead class="table-light text-muted small">
+                            <tr>
+                                <th>Txn ID</th>
+                                <th>Timestamp</th>
+                                <th>Student</th>
+                                <th>Purpose</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in payments %}
+                            <tr>
+                                <td><span class="font-monospace text-muted small">#TXN{{ p.id }}</span></td>
+                                <td class="small">{{ p.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td><strong>{{ p.user.name }}</strong> <small class="text-muted">({{ p.user.email
+                                        }})</small></td>
+                                <td>{{ p.purpose }}</td>
+                                <td
+                                    class="text-end fw-bold {{ 'text-success' if 'Added to Wallet' in p.purpose else '' }}">
+                                    ₹{{ "%.2f"|format(p.amount) }}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4">No transactions recorded yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

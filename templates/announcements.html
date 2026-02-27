@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-7">
+        <h2 class="fw-bold m-0"><i class="fa-solid fa-bullhorn text-warning me-2"></i>Campus Announcements</h2>
+        <p class="text-muted mb-0">Stay updated on events, schedules, and important notices.</p>
+    </div>
+    <div class="col-md-5 text-md-end mt-3 mt-md-0">
+        <button class="btn btn-outline-primary rounded-pill fw-bold bg-white" onclick="filterRelevant(this)"
+            id="btnFilterAI">
+            <i class="fa-solid fa-wand-magic-sparkles text-primary me-1"></i> Highlight Relevant for Me
+        </button>
+    </div>
+</div>
+
+<div class="row g-4" id="announcementContainer">
+    {% for ann in announcements %}
+    <div class="col-md-6 col-lg-4 announcement-card" id="ann-{{ ann.id }}">
+        <div class="card card-glass border-0 h-100 position-relative">
+            <!-- AI Highlight badge (hidden by default) -->
+            <div class="position-absolute top-0 end-0 mt-3 me-3 d-none ai-badge">
+                <span class="badge bg-primary rounded-pill shadow-sm"><i class="fa-solid fa-star text-warning me-1"></i>
+                    Highly Relevant</span>
+            </div>
+
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3 pt-2">
+                    <span class="badge bg-{{ 'primary' if ann.branch == 'All' else 'info' }} rounded-pill">{{ ann.branch
+                        }}</span>
+                    <small class="text-muted fw-bold"><i class="fa-regular fa-clock me-1"></i>{{ ann.date.strftime('%b
+                        %d, %Y') }}</small>
+                </div>
+
+                <h5 class="fw-bold mb-3">{{ ann.title }}</h5>
+                <p class="text-muted small lh-lg mb-0">{{ ann.content }}</p>
+            </div>
+
+            <!-- Visual indicator bar at bottom -->
+            <div class="card-footer p-0 border-0 bg-transparent overflow-hidden rounded-bottom-4">
+                <div class="progress" style="height: 4px;">
+                    <div class="progress-bar bg-{{ 'primary' if ann.branch == 'All' else 'info' }}" role="progressbar"
+                        style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12 text-center py-5 text-muted">
+        <i class="fa-solid fa-bell-slash fs-1 opacity-50 mb-3"></i>
+        <h5>No announcements to display</h5>
+        <p>You're all caught up!</p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function filterRelevant(btn) {
+        const originalText = `<i class="fa-solid fa-wand-magic-sparkles text-primary me-1"></i> Highlight Relevant for Me`;
+
+        // Animation
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></span> Filtering with Copilot AI...`;
+
+        // Reset any previous highlights
+        document.querySelectorAll('.announcement-card .card').forEach(card => {
+            card.classList.remove('border-primary', 'border-2', 'shadow');
+            card.classList.add('border-0');
+            const badge = card.querySelector('.ai-badge');
+            if (badge) badge.classList.add('d-none');
+        });
+
+        fetch('/announcements/filter', {
+            method: 'POST'
+        })
+            .then(res => res.json())
+            .then(data => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                let found = 0;
+
+                if (data.relevant_ids && data.relevant_ids.length > 0) {
+                    data.relevant_ids.forEach(id => {
+                        const cardWrapper = document.getElementById(`ann-${id}`);
+                        if (cardWrapper) {
+                            found++;
+                            const card = cardWrapper.querySelector('.card');
+                            const badge = cardWrapper.querySelector('.ai-badge');
+
+                            // Highlight logic
+                            card.classList.remove('border-0');
+                            card.classList.add('border-primary', 'border-2', 'shadow');
+
+                            if (badge) {
+                                badge.classList.remove('d-none');
+                                // Micro animation
+                                badge.style.transform = 'scale(0.8)';
+                                badge.style.opacity = '0';
+                                setTimeout(() => {
+                                    badge.style.transition = 'all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+                                    badge.style.transform = 'scale(1)';
+                                    badge.style.opacity = '1';
+                                }, 100);
+                            }
+                        }
+                    });
+
+                    // Reorder grid: pull highlighted ones to front (visual trick)
+                    const container = document.getElementById('announcementContainer');
+                    data.relevant_ids.reverse().forEach(id => {
+                        const card = document.getElementById(`ann-${id}`);
+                        if (card) {
+                            container.prepend(card);
+                        }
+                    });
+
+                    // Optional flash toast using info
+                    if (found > 0 && typeof bootstrap !== 'undefined') {
+                        const flashContainer = document.getElementById('flash-container');
+                        if (flashContainer) {
+                            flashContainer.innerHTML = `
+                        <div class="alert alert-info alert-dismissible fade show shadow-sm" role="alert">
+                            <i class="fa-solid fa-sparkles me-2"></i> Copilot highlighted <strong>${found}</strong> important announcement(s) based on your profile.
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    `;
+                        }
+                    }
+                }
+            })
+            .catch(err => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                alert("Failed to filter announcements.");
+            });
+    }
+</script>
+{% endblock %}

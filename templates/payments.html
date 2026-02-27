@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold m-0"><i class="fa-solid fa-wallet text-primary me-2"></i>Digital Payments</h2>
+        <p class="text-muted mb-0">Manage your campus wallet and fees.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Wallet & Actions -->
+    <div class="col-lg-4">
+        <!-- Wallet Card -->
+        <div class="card card-glass border-0 bg-primary text-white mb-4">
+            <div class="card-body p-4 text-center pb-5"
+                style="background: url('data:image/svg+xml;utf8,<svg width=\'100\' height=\'100\' viewBox=\'0 0 100 100\' xmlns=\'http://www.w3.org/2000/svg\'><circle cx=\'50\' cy=\'50\' r=\'40\' stroke=\'rgba(255,255,255,0.1)\' stroke-width=\'20\' fill=\'none\' /></svg>') no-repeat center right; background-size: contain;">
+                <p class="mb-1 text-white-50 text-uppercase tracking-wider fw-bold">Current Balance</p>
+                <h1 class="display-3 fw-bold mb-0">₹{{ "%.2f"|format(wallet.balance) }}</h1>
+            </div>
+            <div class="card-footer bg-white bg-opacity-10 border-0 d-flex justify-content-between py-3">
+                <span class="small font-monospace">{{ current_user.name.upper() }} || COPILOT PAY</span>
+                <i class="fa-brands fa-nfc-symbol fs-5"></i>
+            </div>
+        </div>
+
+        <!-- Add Money & Pay Tabs -->
+        <div class="card card-glass border-0">
+            <div class="card-header bg-transparent border-0 pt-3 pb-0">
+                <ul class="nav nav-pills nav-fill" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active rounded-pill fw-bold" data-bs-toggle="pill"
+                            data-bs-target="#pay-tab" type="button">Make Payment</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link rounded-pill fw-bold" data-bs-toggle="pill" data-bs-target="#add-tab"
+                            type="button">Add Money</button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body p-4">
+                <div class="tab-content">
+                    <!-- Pay Form -->
+                    <div class="tab-pane fade show active" id="pay-tab">
+                        <form action="{{ url_for('payments.pay') }}" method="POST" id="payForm">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-muted">Purpose</label>
+                                <select class="form-select" name="purpose" required>
+                                    <option value="" disabled selected>Select Category</option>
+                                    <option value="Semester Fees">Semester Fees</option>
+                                    <option value="Hostel Fees">Hostel Fees</option>
+                                    <option value="Canteen">Campus Canteen</option>
+                                    <option value="Event Ticket">Event/Tech Fest Ticket</option>
+                                    <option value="Library Fine">Library Fine</option>
+                                </select>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label small fw-bold text-muted">Amount (₹)</label>
+                                <input type="number" class="form-control" name="amount" min="1" step="0.01" required
+                                    placeholder="0.00">
+                            </div>
+                            <button type="submit" id="btnPay" class="btn btn-primary w-100 rounded-pill fw-bold py-2"
+                                onclick="setTimeout(() => showSpinner('btnPay', 'Processing...'), 10)">
+                                Pay Securely <i class="fa-solid fa-lock ms-1"></i>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Add Money Form -->
+                    <div class="tab-pane fade" id="add-tab">
+                        <form action="{{ url_for('payments.add_money') }}" method="POST">
+                            <div class="mb-4">
+                                <label class="form-label small fw-bold text-muted">Amount to Add (₹)</label>
+                                <input type="number" class="form-control mb-3" name="amount" id="addAmount" min="10"
+                                    step="10" required placeholder="0.00">
+
+                                <div class="d-flex gap-2">
+                                    <button type="button"
+                                        class="btn btn-sm btn-outline-secondary flex-fill rounded-pill"
+                                        onclick="document.getElementById('addAmount').value=500">+₹500</button>
+                                    <button type="button"
+                                        class="btn btn-sm btn-outline-secondary flex-fill rounded-pill"
+                                        onclick="document.getElementById('addAmount').value=1000">+₹1000</button>
+                                    <button type="button"
+                                        class="btn btn-sm btn-outline-secondary flex-fill rounded-pill"
+                                        onclick="document.getElementById('addAmount').value=2000">+₹2000</button>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100 rounded-pill fw-bold py-2">
+                                Add to Wallet <i class="fa-solid fa-plus ms-1"></i>
+                            </button>
+                            <p class="text-muted small text-center mt-3 mb-0"><i
+                                    class="fa-solid fa-shield-halved text-success"></i> Simulated Payment Gateway</p>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Transactions -->
+    <div class="col-lg-8">
+        <div class="card card-glass border-0 h-100">
+            <div class="card-header bg-transparent border-0 pt-4 pb-0">
+                <h5 class="fw-bold m-0">Recent Transactions</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="text-muted small">
+                            <tr>
+                                <th>Date/Time</th>
+                                <th>Description</th>
+                                <th>Transaction ID</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for txn in transactions %}
+                            <tr>
+                                <td>
+                                    <span class="d-block fw-semibold">{{ txn.timestamp.strftime('%d %b %Y') }}</span>
+                                    <span class="text-muted small">{{ txn.timestamp.strftime('%I:%M %p') }}</span>
+                                </td>
+                                <td>
+                                    <span class="fw-bold">{{ txn.purpose }}</span>
+                                </td>
+                                <td><span class="font-monospace text-muted small">#TXN{{ txn.id }}00{{ txn.user_id
+                                        }}</span></td>
+                                <td class="text-end">
+                                    {% if "Added to Wallet" in txn.purpose %}
+                                    <span class="text-success fw-bold">+₹{{ "%.2f"|format(txn.amount) }}</span>
+                                    {% else %}
+                                    <span class="fw-bold">-₹{{ "%.2f"|format(txn.amount) }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center py-5">
+                                    <i class="fa-solid fa-receipt fs-1 text-muted opacity-50 mb-3"></i>
+                                    <h6 class="text-muted">No transactions found</h6>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold m-0"><i class="fa-solid fa-brain text-danger me-2"></i>AI Notes Assistant</h2>
+        <p class="text-muted mb-0">Upload your notes and ask questions to prepare for exams.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Upload & Notes List -->
+    <div class="col-lg-4">
+        <!-- Upload Card -->
+        <div class="card card-glass border-0 mb-4">
+            <div class="card-body">
+                <h6 class="fw-bold mb-3"><i class="fa-solid fa-cloud-arrow-up me-2"></i>Upload Note</h6>
+                <form action="{{ url_for('notes.upload') }}" method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <input type="text" class="form-control form-control-sm" name="title" required
+                            placeholder="Note Title (e.g. OS Chapter 1)">
+                    </div>
+                    <div class="mb-3">
+                        <input class="form-control form-control-sm" type="file" name="note_file" required
+                            accept=".pdf,.txt">
+                    </div>
+                    <button type="submit" id="btnUpload" class="btn btn-sm btn-primary w-100 rounded-pill fw-bold"
+                        onclick="setTimeout(() => showSpinner('btnUpload', 'Uploading...'), 10)">
+                        <i class="fa-solid fa-upload me-1"></i> Upload
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Notes List -->
+        <h6 class="fw-bold mb-3 text-muted ms-1">My Notes</h6>
+        <div class="list-group list-group-flush rounded-4 overflow-hidden border">
+            {% for note in notes %}
+            <button
+                class="list-group-item list-group-item-action py-3 {% if loop.first %}active bg-primary border-primary{% else %}bg-body-tertiary{% endif %}"
+                onclick="selectNote({{ note.id }}, '{{ note.title|escape }}', this)" id="note-item-{{ note.id }}">
+                <div class="d-flex w-100 justify-content-between">
+                    <h6 class="mb-1 fw-bold text-truncate" style="max-width: 70%;">{{ note.title }}</h6>
+                    <small class="{% if loop.first %}text-white-50{% else %}text-muted{% endif %}">{{
+                        note.uploaded_on.strftime('%b %d') }}</small>
+                </div>
+                <small class="{% if loop.first %}text-white-50{% else %}text-muted{% endif %}"><i
+                        class="fa-solid fa-file-{% if note.file_path.endswith('.pdf') %}pdf text-danger{% else %}lines text-body{% endif %} me-1"></i>
+                    {{ note.file_path.split('_')[-1] }}</small>
+            </button>
+            {% else %}
+            <div class="p-4 text-center text-muted bg-body-tertiary">
+                <i class="fa-solid fa-folder-open mb-2 fs-3"></i>
+                <p class="small mb-0">No notes uploaded yet.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Right Column: AI Interaction Area -->
+    <div class="col-lg-8">
+        {% if notes %}
+        <div class="card card-glass border-0 h-100 p-0 overflow-hidden d-flex flex-column">
+            <div
+                class="card-header bg-gradient bg-danger text-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center">
+                    <i class="fa-solid fa-wand-magic-sparkles fs-5 me-2"></i>
+                    <h5 class="fw-bold m-0 text-white" id="activeNoteTitle">{{ notes[0].title }}</h5>
+                </div>
+                <button class="btn btn-sm btn-light rounded-pill fw-bold" onclick="generateSummary()"
+                    id="btnGenSummary">
+                    <i class="fa-solid fa-bolt text-warning me-1"></i> Quick Summary
+                </button>
+            </div>
+
+            <div class="card-body bg-body-tertiary p-0 text-center border-bottom d-none position-relative"
+                id="summaryAreaBorder">
+                <div class="p-4 bg-white bg-opacity-75 shadow-sm text-start"
+                    style="max-height: 250px; overflow-y: auto;" id="summaryContentArea">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="badge bg-warning text-dark"><i class="fa-solid fa-bolt me-1"></i> Note
+                            Summary</span>
+                        <a href="#" id="downloadSummaryBtn" class="small text-decoration-none fw-bold" data-id=""><i
+                                class="fa-solid fa-download me-1"></i> Download</a>
+                    </div>
+                    <div id="summaryMarkdown" class="small text-muted pb-2"></div>
+                </div>
+                <button
+                    class="btn btn-sm btn-light position-absolute bottom-0 start-50 translate-middle-x rounded-pill shadow-sm border mb-n3"
+                    style="z-index: 10;" onclick="$(this).parent().addClass('d-none')">
+                    <i class="fa-solid fa-chevron-up"></i> Close Summary
+                </button>
+            </div>
+
+            <div class="card-body d-flex flex-column bg-body-tertiary p-4 h-100">
+                <div class="flex-grow-1 overflow-auto bg-body rounded-4 p-4 mb-3 border shadow-sm d-flex flex-column"
+                    id="qaArea" style="min-height: 350px;">
+                    <div class="text-center text-muted small my-auto" id="qaQAPlaceholder">
+                        <div class="bg-body-secondary rounded-circle d-inline-flex justify-content-center align-items-center mb-3"
+                            style="width: 80px; height: 80px;">
+                            <i class="fa-solid fa-robot fs-1 text-danger opacity-75"></i>
+                        </div>
+                        <h6 class="fw-bold">I'm ready to answer questions about this note.</h6>
+                        <p class="opacity-75">Try asking: "What are the key concepts in Chapter 1?"</p>
+                    </div>
+                </div>
+
+                <div class="mt-auto pt-2">
+                    <div class="input-group input-group-lg shadow-sm">
+                        <input type="text" class="form-control rounded-start-pill border-end-0 fs-6 ps-4 bg-body"
+                            id="userQuestion" placeholder="Ask a question based on these notes..."
+                            onkeypress="if(event.key === 'Enter') askQuestion()">
+                        <button class="btn btn-primary rounded-end-pill px-4" id="btnAsk" onclick="askQuestion()">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hidden input to track currently selected note -->
+        <input type="hidden" id="currentNoteId" value="{{ notes[0].id }}">
+
+        {% else %}
+        <div class="card card-glass border-0 h-100 d-flex justify-content-center align-items-center text-center p-5">
+            <div class="bg-danger bg-opacity-10 text-danger rounded-circle p-4 mb-3">
+                <i class="fa-solid fa-file-arrow-up fs-1"></i>
+            </div>
+            <h4 class="fw-bold">Start by uploading a note</h4>
+            <p class="text-muted w-75">Upload a PDF or text file on the left. Copilot will read it, summarize it, and
+                answer any questions you have to help you study faster.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+    // Reset chat when switching notes
+    function selectNote(id, title, elem) {
+        document.getElementById('currentNoteId').value = id;
+        document.getElementById('activeNoteTitle').innerText = title;
+
+        // Update styling
+        document.querySelectorAll('.list-group-item').forEach(el => {
+            el.classList.remove('active', 'bg-primary', 'border-primary');
+            el.classList.add('bg-body-tertiary');
+            let smalls = el.querySelectorAll('small');
+            smalls.forEach(s => s.classList.replace('text-white-50', 'text-muted'));
+        });
+
+        elem.classList.remove('bg-body-tertiary');
+        elem.classList.add('active', 'bg-primary', 'border-primary');
+        let elemSmalls = elem.querySelectorAll('small');
+        elemSmalls.forEach(s => s.classList.replace('text-muted', 'text-white-50'));
+
+        // Reset Chat UI
+        const qaArea = document.getElementById('qaArea');
+        qaArea.innerHTML = `
+        <div class="text-center text-muted small my-auto" id="qaQAPlaceholder">
+            <div class="bg-body-secondary rounded-circle d-inline-flex justify-content-center align-items-center mb-3" style="width: 80px; height: 80px;">
+                <i class="fa-solid fa-robot fs-1 text-danger opacity-75"></i>
+            </div>
+            <h6 class="fw-bold">I'm ready to answer questions about this note.</h6>
+            <p class="opacity-75">Try asking: "What are the main topics discussed here?"</p>
+        </div>
+    `;
+
+        // Hide summary area
+        document.getElementById('summaryAreaBorder').classList.add('d-none');
+    }
+
+    function askQuestion() {
+        const noteId = document.getElementById('currentNoteId').value;
+        const qInput = document.getElementById('userQuestion');
+        const question = qInput.value.trim();
+        const btn = document.getElementById('btnAsk');
+        const qaArea = document.getElementById('qaArea');
+        const placeholder = document.getElementById('qaQAPlaceholder');
+
+        if (!question) return;
+        if (placeholder) placeholder.remove();
+
+        // Append User Q
+        const userDiv = document.createElement('div');
+        userDiv.className = 'chat-bubble chat-user shadow-sm align-self-end';
+        userDiv.innerHTML = `<strong>You:</strong><br>${question}`;
+        qaArea.appendChild(userDiv);
+
+        // Reset Input
+        qInput.value = '';
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i>`;
+        qaArea.scrollTop = qaArea.scrollHeight;
+
+        // Loading indicator
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'chat-bubble chat-ai shadow-sm align-self-start border-danger border-opacity-25';
+        loadingDiv.id = 'tempQALoading';
+        loadingDiv.innerHTML = `<div class="ai-spinner" style="width:1.2rem; height:1.2rem; border-top-color: var(--bs-danger); border-width:2px; vertical-align:-0.125em;"></div> Searching notes...`;
+        qaArea.appendChild(loadingDiv);
+        qaArea.scrollTop = qaArea.scrollHeight;
+
+        // API Call
+        fetch('/notes/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ note_id: noteId, question: question })
+        })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i>`;
+                document.getElementById('tempQALoading').remove();
+
+                const aiDiv = document.createElement('div');
+                aiDiv.className = 'chat-bubble chat-ai shadow-sm align-self-start';
+
+                if (data.error) {
+                    aiDiv.innerHTML = `<span class="text-danger"><i class="fa-solid fa-triangle-exclamation"></i> ${data.error}</span>`;
+                } else {
+                    aiDiv.innerHTML = `<div class="fw-bold text-danger mb-1 small"><i class="fa-solid fa-robot"></i> Copilot</div>` + marked.parse(data.answer);
+                }
+
+                qaArea.appendChild(aiDiv);
+                qaArea.scrollTop = qaArea.scrollHeight;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i>`;
+                document.getElementById('tempQALoading').remove();
+                alert("Failed to reach Copilot.");
+            });
+    }
+
+    function generateSummary() {
+        const noteId = document.getElementById('currentNoteId').value;
+        const btn = document.getElementById('btnGenSummary');
+        const originalText = `<i class="fa-solid fa-bolt text-warning me-1"></i> Quick Summary`;
+
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin me-1"></i> Processing`;
+        btn.disabled = true;
+
+        fetch(`/notes/summarize/${noteId}`, {
+            method: 'POST'
+        })
+            .then(res => res.json())
+            .then(data => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                // Show summary box
+                document.getElementById('summaryAreaBorder').classList.remove('d-none');
+                document.getElementById('summaryMarkdown').innerHTML = marked.parse(data.summary);
+
+                // Setup download link
+                const currentTitle = document.getElementById('activeNoteTitle').innerText.replace(/\s+/g, '_');
+                const encodedText = encodeURIComponent(data.summary);
+                document.getElementById('downloadSummaryBtn').href = `/notes/download/${noteId}?text=${encodedText}`;
+            })
+            .catch(err => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                alert("Failed to summarize notes.");
+            });
+    }
+</script>
+{% endblock %}

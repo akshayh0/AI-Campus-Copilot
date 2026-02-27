@@ -1,0 +1,10 @@
+antigravity
+flask
+flask-sqlalchemy
+flask-login
+flask-jwt-extended
+anthropic
+python-dotenv
+werkzeug
+pypdf2
+requests

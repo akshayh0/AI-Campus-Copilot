@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold m-0"><i class="fa-solid fa-briefcase text-success me-2"></i>Campus Placements</h2>
+        <p class="text-muted mb-0">Track visiting companies, apply, and practice with AI.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Companies & Applications -->
+    <div class="col-lg-7">
+        <h5 class="fw-bold mb-3">Visiting Companies</h5>
+
+        {% for company in companies %}
+        <div class="card card-glass border-0 mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="fw-bold m-0">{{ company.name }}</h5>
+                    {% if company.id in applied_map %}
+                    {% set app = applied_map[company.id] %}
+                    <span
+                        class="badge bg-{{ 'success' if app.status == 'Selected' else 'info' if app.status == 'Shortlisted' else 'secondary' }} rounded-pill">
+                        {{ app.status }}
+                    </span>
+                    {% else %}
+                    <button class="btn btn-sm btn-primary rounded-pill fw-bold"
+                        onclick="applyToCompany({{ company.id }}, this)" id="btn-apply-{{ company.id }}">
+                        Apply Now
+                    </button>
+                    {% endif %}
+                </div>
+
+                <div class="row g-2 text-muted small mb-3">
+                    <div class="col-auto">
+                        <i class="fa-solid fa-calendar me-1"></i> {{ company.visit_date.strftime('%d %b %Y') }}
+                    </div>
+                    <div class="col-auto">
+                        <i class="fa-solid fa-graduation-cap me-1"></i> Min CGPA: {{ company.eligibility_cgpa }}
+                    </div>
+                    <div class="col-auto text-success fw-bold">
+                        <i class="fa-solid fa-sack-dollar me-1"></i> {{ company.ctc }}
+                    </div>
+                </div>
+
+                <p class="small mb-3">{{ company.description }}</p>
+
+                {% if company.questions %}
+                <div class="accordion accordion-flush bg-transparent" id="acc-{{ company.id }}">
+                    <div class="accordion-item bg-transparent border-0">
+                        <h2 class="accordion-header">
+                            <button
+                                class="accordion-button collapsed bg-body-tertiary rounded-3 py-2 text-muted fw-semibold"
+                                type="button" data-bs-toggle="collapse" data-bs-target="#col-{{ company.id }}">
+                                <i class="fa-solid fa-circle-question me-2"></i> Past Interview Questions
+                            </button>
+                        </h2>
+                        <div id="col-{{ company.id }}" class="accordion-collapse collapse"
+                            data-bs-parent="#acc-{{ company.id }}">
+                            <div class="accordion-body px-0 pb-0 pt-2">
+                                <ul class="list-group list-group-flush rounded-3">
+                                    {% for q in company.questions %}
+                                    <li class="list-group-item bg-body-tertiary border-bottom-0 mb-1 rounded-3">
+                                        <div class="fw-semibold small"><i class="fa-solid fa-q text-primary me-1"></i>
+                                            {{ q.question }}</div>
+                                        {% if q.answer %}
+                                        <div class="text-muted small mt-1"><i
+                                                class="fa-solid fa-a text-success me-1"></i> {{ q.answer }}</div>
+                                        {% endif %}
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-muted">
+            <i class="fa-solid fa-building-circle-xmark fs-1 mb-3"></i>
+            <h5>No companies scheduled yet.</h5>
+            <p>Check back later for placement drive updates.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Right Column: AI Mock Interview -->
+    <div class="col-lg-5">
+        <div class="card card-glass border-0 h-100 p-0 overflow-hidden d-flex flex-column">
+            <div class="card-header bg-gradient bg-primary text-white border-0 py-3 d-flex align-items-center">
+                <i class="fa-solid fa-robot fs-4 me-2"></i>
+                <h5 class="fw-bold m-0 text-white">AI Mock Interview</h5>
+            </div>
+
+            <div class="card-body d-flex flex-column bg-body-tertiary">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-muted">Target Role</label>
+                    <select class="form-select form-select-sm" id="mockRole">
+                        <option value="Software Engineer">Software Engineer</option>
+                        <option value="Data Scientist">Data Scientist</option>
+                        <option value="Product Manager">Product Manager</option>
+                        <option value="Frontend Developer">Frontend Developer</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-muted">Practice Question</label>
+                    <textarea class="form-control text-muted" id="mockQuestion"
+                        rows="2">Tell me about a time you had to optimize a slow-performing system.</textarea>
+                    <button class="btn btn-sm btn-link text-decoration-none px-0" onclick="generateRandomQ()">Generate
+                        another question</button>
+                </div>
+
+                <div class="flex-grow-1 overflow-auto bg-body rounded-4 p-3 mb-3 border d-flex flex-column"
+                    id="chatArea" style="min-height: 200px; max-height: 300px;">
+                    <div class="text-center text-muted small my-auto" id="chatPlaceholder">
+                        <i class="fa-solid fa-comment-dots fs-3 mb-2 d-block text-secondary opacity-50"></i>
+                        Type your answer below and the AI will evaluate it.
+                    </div>
+                </div>
+
+                <div class="mt-auto">
+                    <div class="input-group">
+                        <textarea class="form-control rounded-start-pill border-end-0 ps-4" id="mockAnswer" rows="1"
+                            placeholder="Type your answer..."></textarea>
+                        <button class="btn btn-primary rounded-end-pill px-4" id="btnSubmitMock"
+                            onclick="submitMockAnswer()">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+    function applyToCompany(id, btn) {
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>`;
+
+        fetch(`/placement/apply/${id}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    btn.outerHTML = `<span class="badge bg-secondary rounded-pill">Applied</span>`;
+                    // Optional: Show flash message
+                } else {
+                    alert(data.error);
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }
+            });
+    }
+
+    const techQuestions = [
+        "Explain the concept of polymorphic associations.",
+        "How does garbage collection work in modern runtimes?",
+        "Describe the difference between an inner join and a left join.",
+        "Tell me about a time you resolved a merge conflict.",
+        "How would you design a URL shortener system?"
+    ];
+
+    function generateRandomQ() {
+        const qBox = document.getElementById('mockQuestion');
+        const randomQ = techQuestions[Math.floor(Math.random() * techQuestions.length)];
+        qBox.value = randomQ;
+    }
+
+    function submitMockAnswer() {
+        const role = document.getElementById('mockRole').value;
+        const question = document.getElementById('mockQuestion').value;
+        const answerInput = document.getElementById('mockAnswer');
+        const answer = answerInput.value.trim();
+        const chatArea = document.getElementById('chatArea');
+        const placeholder = document.getElementById('chatPlaceholder');
+        const btn = document.getElementById('btnSubmitMock');
+
+        if (!answer) return;
+
+        if (placeholder) placeholder.remove();
+
+        // Add User Message
+        const userDiv = document.createElement('div');
+        userDiv.className = 'chat-bubble chat-user shadow-sm';
+        userDiv.textContent = answer;
+        chatArea.appendChild(userDiv);
+
+        // Clear input & disable button
+        answerInput.value = '';
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i>`;
+
+        // Scroll to bottom
+        chatArea.scrollTop = chatArea.scrollHeight;
+
+        // Add temp loading bubble with spinner styling
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'chat-bubble chat-ai shadow-sm fst-italic text-muted';
+        loadingDiv.innerHTML = `<div class="ai-spinner" style="width:1rem; height:1rem; border-width:2px; vertical-align:-0.125em;"></div> Evaluating...`;
+        loadingDiv.id = 'tempLoadingBubble';
+        chatArea.appendChild(loadingDiv);
+        chatArea.scrollTop = chatArea.scrollHeight;
+
+        // API Call
+        fetch('/placement/mock-interview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role, question, answer })
+        })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i>`;
+
+                document.getElementById('tempLoadingBubble').remove();
+
+                const aiDiv = document.createElement('div');
+                aiDiv.className = 'chat-bubble chat-ai shadow-sm';
+
+                if (data.error) {
+                    aiDiv.innerHTML = `<span class="text-danger"><i class="fa-solid fa-triangle-exclamation"></i> ${data.error}</span>`;
+                } else {
+                    // Render markdown feedback
+                    aiDiv.innerHTML = `<div class="fw-bold text-primary mb-1 small"><i class="fa-solid fa-robot"></i> Copilot Feedback</div>` + marked.parse(data.feedback);
+                }
+
+                chatArea.appendChild(aiDiv);
+                chatArea.scrollTop = chatArea.scrollHeight;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i>`;
+                document.getElementById('tempLoadingBubble').remove();
+                alert("An error occurred connecting to the AI.");
+            });
+    }
+</script>
+{% endblock %}

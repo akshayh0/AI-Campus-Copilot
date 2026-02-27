@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold m-0"><i class="fa-solid fa-book-open text-primary me-2"></i>Assignments</h2>
+        <p class="text-muted mb-0">Manage your deadlines and get AI summaries of your notes.</p>
+    </div>
+    <button class="btn btn-primary rounded-pill fw-bold" data-bs-toggle="modal" data-bs-target="#addAssignmentModal">
+        <i class="fa-solid fa-plus me-1"></i> Add New
+    </button>
+</div>
+
+<div class="row g-4">
+    <div class="col-12">
+        <div class="card card-glass border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-body-tertiary">
+                            <tr>
+                                <th class="ps-4">Status</th>
+                                <th>Assignment</th>
+                                <th>Subject</th>
+                                <th>Deadline</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for a in assignments %}
+                            <tr
+                                class="{% if a.urgency == 'danger' and a.status == 'pending' %}border-urgent{% elif a.urgency == 'warning' and a.status == 'pending' %}border-warning-soft{% else %}border-success-soft{% endif %}">
+                                <td class="ps-4">
+                                    <div class="form-check fs-5">
+                                        <input class="form-check-input" type="checkbox"
+                                            onchange="toggleStatus({{ a.id }})" {% if a.status=='submitted' %}checked{%
+                                            endif %}>
+                                    </div>
+                                </td>
+                                <td>
+                                    <h6
+                                        class="fw-bold mb-0 {% if a.status == 'submitted' %}text-decoration-line-through text-muted{% endif %}">
+                                        {{ a.title }}</h6>
+                                    {% if a.file_path %}
+                                    <span
+                                        class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill mt-1">
+                                        <i class="fa-solid fa-paperclip me-1"></i> Notes Attached
+                                    </span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ a.subject }}</td>
+                                <td>
+                                    <span class="badge bg-{{ a.urgency }} rounded-pill">
+                                        {{ a.deadline.strftime('%b %d, %Y %I:%M %p') }}
+                                        <small class="ms-1 fw-normal">({{ a.urgency_text }})</small>
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if a.file_path %}
+                                    <button class="btn btn-sm btn-outline-primary rounded-pill"
+                                        onclick="summarizeNotes({{ a.id }})" id="btn-sum-{{ a.id }}">
+                                        <i class="fa-solid fa-wand-magic-sparkles me-1"></i> AI Summary
+                                    </button>
+                                    {% else %}
+                                    <button class="btn btn-sm btn-light rounded-pill disabled">No Notes</button>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-5 text-muted">
+                                    <i class="fa-solid fa-clipboard-check fs-1 mb-3"></i>
+                                    <h5>All caught up!</h5>
+                                    <p>No assignments pending. Enjoy your free time.</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Assignment Modal -->
+<div class="modal fade" id="addAssignmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content card-glass border-0">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title fw-bold">New Assignment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form action="{{ url_for('assignments.add') }}" method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label class="form-label">Title</label>
+                        <input type="text" class="form-control" name="title" required
+                            placeholder="e.g. Chapter 4 Exercises">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Subject</label>
+                        <input type="text" class="form-control" name="subject" required
+                            placeholder="e.g. Database Systems">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Deadline</label>
+                        <input type="datetime-local" class="form-control" name="deadline" required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Upload Notes/PDF (Optional)</label>
+                        <input class="form-control" type="file" name="notes_file" accept=".pdf,.txt,.doc,.docx">
+                        <div class="form-text">Upload reference materials to use the AI Summarization feature.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 rounded-pill fw-bold">Add Assignment</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Summary Modal -->
+<div class="modal fade" id="summaryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content card-glass border-0">
+            <div class="modal-header border-bottom-0">
+                <h5 class="modal-title fw-bold text-gradient"><i
+                        class="fa-solid fa-wand-magic-sparkles me-2"></i>Copilot Summary</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="summaryContent" class="p-3 bg-body-tertiary rounded-4">
+                    <!-- Summary injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+    function toggleStatus(id) {
+        fetch(`/assignments/toggle/${id}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    window.location.reload();
+                }
+            });
+    }
+
+    function summarizeNotes(id) {
+        const btn = document.getElementById(`btn-sum-${id}`);
+        const originalText = btn.innerHTML;
+
+        // Show spinner
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Thinking...`;
+
+        fetch(`/assignments/summarize/${id}`, {
+            method: 'POST'
+        })
+            .then(response => response.json())
+            .then(data => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                // Show modal with marked-down content
+                const modal = new bootstrap.Modal(document.getElementById('summaryModal'));
+                document.getElementById('summaryContent').innerHTML = marked.parse(data.summary);
+                modal.show();
+            })
+            .catch(error => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                alert("An error occurred while generating the summary.");
+            });
+    }
+</script>
+{% endblock %}
